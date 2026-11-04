@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
 <style>
@@ -25,7 +26,7 @@
   --hdr:#000000; --hdr-ink:#ffffff; --hdr-muted:#a3a3ad; --hdr-card:rgba(255,255,255,.09);
   /* цветове на бутоните — едни и същи в двете теми, бял текст */
   --t-obsh:#1f5fa8; --t-babh:#23835a; --t-kzp:#7d48a8; --t-pol:#6F8FD6; --t-sad:#a3401a;
-  --t-serv:#c46a12; --t-ice:#0f8a9a; --t-kasa:#b8325a; --t-wash:#3a6fd8; --t-rent:#5b6b2a; --t-meet:#d04f2c; --t-nap:#94A3B8;
+  --t-serv:#c46a12; --t-ice:#0f8a9a; --t-kasa:#b8325a; --t-wash:#3a6fd8; --t-rent:#5b6b2a; --t-meet:#d04f2c; --t-nap:#94A3B8; --t-mit:#0EA5A4;
   --f-display:"Onest",-apple-system,system-ui,"Segoe UI",sans-serif;
   --f-body:"Onest",-apple-system,system-ui,"Segoe UI",sans-serif;
   --f-num:"Onest",-apple-system,system-ui,"Segoe UI",sans-serif;
@@ -229,6 +230,12 @@ pre.brief{white-space:pre-wrap;font-family:var(--f-body);font-size:14px;backgrou
   .rtot{grid-template-columns:repeat(3,minmax(0,220px))}
   .party{padding:16px}
 }
+.pdfdoc{position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#111;padding:8px;font-family:var(--f-body);font-size:13px;
+  --bg:#fff;--surface:#fff;--ink:#111;--muted:#555;--line:#d0d4da;--bad:#b91c1c;--ok:#15803d;--warn:#a16207;--chip:#eef0f3}
+.pdfdoc .ph{display:flex;gap:12px;align-items:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px}
+.pdfdoc .ph img{width:44px;height:44px;border-radius:10px}.pdfdoc h1{font-size:20px;margin:0;color:#111}.pdfdoc .ph p{margin:2px 0 0;color:#555}
+.pdfdoc .rtot div,.pdfdoc .party{box-shadow:none;border:1px solid #d0d4da;background:#fff}
+.pdfdoc .party{margin-top:10px;break-inside:avoid}.pdfdoc .mini{color:#333}.pdfdoc .mini>div{border-top:1px solid #eee;padding:5px 0}
 @media print{
   :root{--bg:#fff;--surface:#fff;--ink:#000;--muted:#444;--line:#bbb;color-scheme:light}
   .hdr,nav.bnav,.chips,.rfil,.actions,.toast,body::before{display:none!important}
@@ -274,6 +281,7 @@ const IC={
  kzp:'<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z"/>',
  pol:'<path d="M12 2l3 4h5l-2 5 2 5h-5l-3 4-3-4H4l2-5-2-5h5z"/>',
  sad:'<path d="M14 4l6 6M11 7l6 6M8 20h8M4 16l7-7M12.5 5.5l6 6-3 3-6-6z"/>',
+ mit:'<path d="M3 21h18M5 21V11l7-4 7 4v10"/><path d="M9 21v-6h6v6M2 9l10-6 10 6"/>',
  nap:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
  serv:'<path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
  ice:'<path d="M8 3h8v11a4 4 0 01-8 0z"/><path d="M12 18v4"/>',
@@ -295,7 +303,8 @@ const DEPTS={
   kzp:{name:'КЗП',kinds:['Проверка','АУАН','Споразумение','Предписание','Друго']},
   pol:{name:'Полиция',kinds:['Разпит','Друго']},
   sad:{name:'Съд',kinds:['Призовка','Друго']},
-  nap:{name:'НАП',kinds:['Проверка','Покана / призовка','Документи / справка','АУАН','Друго']}
+  nap:{name:'НАП',kinds:['Проверка','Покана / призовка','Документи / справка','АУАН','Друго']},
+  mit:{name:'Митници',kinds:['Проверка','АУАН','Споразумение','Предписание','Документи / справка','Друго']}
 };
 const UNITS={...Object.fromEntries(Object.entries(DEPTS).map(([k,v])=>[k,v.name])),serv:'Сервизи',ice:'Ледени близалки',kasa:'Касата ми дължи',wash:'Автомивка',rent:'Наеми'};
 const col=k=>`var(--t-${k})`;
@@ -304,10 +313,13 @@ const defDays=it=>EXPIRY.includes(it.kind)?30:(['Предписание','АУА
 const RMDI={0:'автоматично',60:'1 час преди',1440:'1 ден преди',4320:'3 дни преди',10080:'1 седмица преди',43200:'30 дни преди'};
 const remindDays=it=>it.remind?Math.ceil(it.remind/1440):defDays(it);
 const isFiled=it=>it.stage==='filed'&&!it.done;
-const waitNP=it=>it.kind==='АУАН'&&!it.np&&!it.done;
-const isFine=it=>!it.done&&((it.kind==='АУАН'&&it.np)||it.kind==='Споразумение');
-const fineAmt=it=>it.kind==='АУАН'?it.fine:it.amount;
-const effDate=it=>isFiled(it)?(it.pickup||it.date):(it.kind==='АУАН'&&it.np?it.payDue:it.date);
+/* АУАН: new → (sp → spf) | appeal | НП → платено */
+const auStage=it=>it.kind==='АУАН'&&!it.done&&!it.np?(it.stage||'new'):'';
+const waitNP=it=>['new','appeal'].includes(auStage(it));
+const isFine=it=>!it.done&&((it.kind==='АУАН'&&(it.np||it.stage==='spf'))||it.kind==='Споразумение');
+const fineAmt=it=>it.kind==='АУАН'?(it.np?it.fine:it.spAmount):it.amount;
+const fineLbl=it=>it.kind==='АУАН'&&it.np?'Глоба':'Споразумение';
+const effDate=it=>isFiled(it)?(it.pickup||it.date):it.kind==='АУАН'?(it.np||it.stage==='spf'?it.payDue:it.stage==='sp'?it.fileBy:it.date):it.date;
 const autoLbl=it=>{const d=defDays(it);return d===30?'30 дни преди':d===7?'1 седмица преди':'3 дни преди'};
 const LCAT={serv:'Сервиз',ice:'Доставчик'};
 const RUS=['1-во Районно','2-ро Районно','3-то Районно','4-то Районно','5-то Районно','РУ Девня','РУ Долни Чифлик'];
@@ -412,7 +424,7 @@ const COLS=['items','ledger','adv','meets','plan','rents','wexp','settle','rentP
 let PIN='';try{PIN=localStorage.getItem('mz_pin')||''}catch(e){}
 let OUT=[];try{OUT=JSON.parse(localStorage.getItem('mz_out')||'[]')}catch(e){}
 let BASE={};try{BASE=JSON.parse(localStorage.getItem('mz_base')||'{}')}catch(e){}
-let online=null,busy=false,again=false;
+let online=null,busy=false,again=false,NEWPIN='';
 function toCols(s){return{items:s.items,ledger:s.ledger,adv:s.adv,meets:s.meets,plan:s.plan,rents:s.rents,wexp:s.wash.exp,settle:s.wash.settle,
   rentPaid:Object.entries(s.rentPaid).map(([id,date])=>({id,date})),cfg:[{id:'partners',v:s.wash.partners}]}}
 function fromCols(d){const c=k=>(d[k]||[]).map(x=>{const o={...x};delete o.u;delete o.del;return o});
@@ -437,11 +449,12 @@ async function flush(){
   if(busy){again=true;return}
   busy=true;const ops=OUT.slice();
   try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:PIN,ops})});
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(NEWPIN?{pin:PIN,ops,newPin:NEWPIN}:{pin:PIN,ops})});
     const j=await r.json();
-    if(!j.ok){if(j.err==='pin'){PIN='';try{localStorage.removeItem('mz_pin')}catch(e){};showLogin('Грешен ПИН')}else{online=false;toast('Грешка от сървъра: '+j.err)}}
+    if(!j.ok){if(NEWPIN){NEWPIN='';toast(j.err==='pin'?'Старият ПИН е грешен':j.err)}else if(j.err==='pin'){PIN='';try{localStorage.removeItem('mz_pin')}catch(e){};showLogin('Грешен ПИН')}else{online=false;toast('Грешка от сървъра: '+j.err)}}
     else{
       online=true;OUT=OUT.slice(ops.length);
+      if(NEWPIN){PIN=NEWPIN;NEWPIN='';try{localStorage.setItem('mz_pin',PIN)}catch(x){};toast('ПИН-ът е сменен')}
       if(!OUT.length){S=fromCols(j.data);BASE=snap(S);save();if(!typing())render()}
       persistSync();
     }
@@ -452,10 +465,37 @@ async function flush(){
 function showLogin(msg){
   if(document.querySelector('.login'))return;
   const d=document.createElement('div');d.className='login';
-  d.innerHTML=`<img src="icon-180.png" alt=""><h2>Моите задачи</h2><p>${msg||'Въведи ПИН кода, който си сложил в Google таблицата.'}</p><form id="lf" style="display:contents"><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" aria-label="ПИН"><button class="btn">Влез</button></form>`;
+  d.innerHTML=`<img src="icon-180.png" alt=""><h2>Моите задачи</h2><p>${msg||'Въведи своя ПИН. Ако влизаш за първи път, измисли си ПИН (поне 4 цифри) — той ще се запази.'}</p><form id="lf" style="display:contents"><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" aria-label="ПИН"><button class="btn">Влез</button></form>`;
   document.body.appendChild(d);
   d.querySelector('#lf').onsubmit=e=>{e.preventDefault();PIN=d.querySelector('#lp').value.trim();if(!PIN)return;try{localStorage.setItem('mz_pin',PIN)}catch(x){};d.remove();online=null;showSync();flush()};
   setTimeout(()=>d.querySelector('#lp').focus(),50);
+}
+function pinForm(){
+  sheet('Смени ПИН',[{k:'old',l:'Сегашен ПИН',type:'password',req:true},{k:'n1',l:'Нов ПИН (поне 4 цифри)',type:'password',req:true},{k:'n2',l:'Нов ПИН още веднъж',type:'password',req:true}],v=>{
+    if(v.old!==PIN)return toast('Сегашният ПИН е грешен');
+    if(v.n1.length<4)return toast('Новият ПИН трябва да е поне 4 цифри');
+    if(v.n1!==v.n2)return toast('Двата нови ПИН-а не съвпадат');
+    NEWPIN=v.n1;flush();
+  });
+}
+function settingsSheet(){
+  choose('Настройки',[['Смени ПИН','за всички устройства','#475569',pinForm],['Изход','на това устройство','#7f1d1d',()=>{PIN='';try{localStorage.removeItem('mz_pin')}catch(e){};showLogin('Излезе. Въведи ПИН, за да влезеш пак.')}]]);
+}
+async function makePdf(){
+  if(!window.html2pdf){toast('PDF се зарежда… опитай пак след секунда');return}
+  const R=range(),res=buildRep(repT,R),name=REPS[repT].n;
+  const d=document.createElement('div');d.className='pdfdoc';
+  d.innerHTML=`<div class="ph"><img src="icon-180.png" alt=""><div><h1>${esc(name)}</h1><p>Период: ${bg(R[0])} – ${bg(R[1])}${repF?' · '+esc(repF):''} · изготвено ${bg(iso(new Date()))}</p></div></div>
+   <div class="rtot">${res.tot.map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>${res.html||'<p>Няма записи за този период.</p>'}`;
+  document.body.appendChild(d);toast('Правя PDF…');
+  try{
+    const fn=(name+' '+bg(R[0])+'-'+bg(R[1])+(repF?' '+repF:'')).replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
+    const blob=await html2pdf().set({margin:[10,10,12,10],filename:fn,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff',useCORS:true},jsPDF:{unit:'mm',format:'a4'},pagebreak:{mode:['css','legacy'],avoid:['.party','.rtot']}}).from(d).outputPdf('blob');
+    const file=new File([blob],fn,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fn})}catch(e){}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+  }catch(e){toast('PDF не стана: '+e.message)}
+  d.remove();
 }
 function exportCsv(){
   const rows=[];$('#view').querySelectorAll('.rtot div').forEach(x=>rows.push(['Общо',x.querySelector('span').textContent,x.querySelector('b').textContent]));
@@ -482,7 +522,7 @@ const go=r=>{route=r;render();scrollTo(0,0)};
 function render(){
   const home=route==='home';
   const up=upcoming(),late=up.filter(u=>u.d<0).length,week=up.filter(u=>u.d>=0&&u.d<=7).length;
-  $('#hdr').innerHTML=home?`<div class="top"><img class="logo" alt="" src="icon-180.png"><div style="min-width:0"><h1>Моите задачи</h1><span class="date">${TODAY.toLocaleDateString('bg-BG',{weekday:'long',day:'numeric',month:'long'})} · <span id="sync">${syncLbl()}</span></span></div><button class="hrep" id="repBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></svg>Справки</button></div>
+  $('#hdr').innerHTML=home?`<div class="top"><img class="logo" alt="" src="icon-180.png"><div style="min-width:0"><h1>Моите задачи</h1><span class="date">${TODAY.toLocaleDateString('bg-BG',{weekday:'long',day:'numeric',month:'long'})} · <span id="sync">${syncLbl()}</span></span></div><button class="hrep" id="setBtn" aria-label="Настройки" style="margin-left:auto;padding:8px 10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="hrep" id="repBtn" style="margin-left:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></svg>Справки</button></div>
    <div class="kpis"><div class="kpi ${late?'bad':''}"><b>${late}</b><span>просрочени</span></div><div class="kpi ${week?'warn':''}"><b>${week}</b><span>до 7 дни</span></div><div class="kpi"><b>${eur0(kasaOwes())}</b><span>касата ми дължи</span></div><div class="kpi"><b>${eur0(dueSum())}</b><span>дължа на сервизи</span></div></div>`
    :`<div class="top"><button class="back" id="backBtn" aria-label="Назад">‹</button><h1 style="flex:1;min-width:0">${({plan:'План',cal:'Календар',meet:'Срещи и напомняния',rep:repT?REPS[repT].n:'Справки'})[route]||UNITS[route]}</h1><span class="date" style="flex:none" id="sync">${syncLbl()}</span></div>`;
   document.querySelectorAll('[data-nav]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.nav===route||(b.dataset.nav==='home'&&!['plan','cal','meet','rep'].includes(route))));
@@ -539,7 +579,10 @@ function vHome(){
 function mainAct(i){
   if(i.done)return `<button class="btn ghost sm" data-act="undo" data-id="${i.id}">Върни</button>`;
   if(isFiled(i))return `<button class="btn sm" data-act="pickup" data-id="${i.id}">Взех го</button>`;
-  if(waitNP(i))return `<button class="btn sm" data-act="np" data-id="${i.id}">Получих НП</button>`;
+  const au=auStage(i);
+  if(au==='new')return `<button class="btn sm" data-act="au" data-id="${i.id}">Какво правя?</button>`;
+  if(au==='sp')return `<button class="btn sm" data-act="spin" data-id="${i.id}">Входирах</button>`;
+  if(au==='appeal')return `<button class="btn sm" data-act="apres" data-id="${i.id}">Решение</button>`;
   if(isFine(i))return `<button class="btn sm" data-act="finepay" data-id="${i.id}">Платено</button>`;
   if(EXPIRY.includes(i.kind))return `<button class="btn sm" data-act="file" data-id="${i.id}">Подадох</button>`;
   return `<button class="btn sm" data-act="done" data-id="${i.id}">${i.kind==='Предписание'?'Изпълнено':'Готово'}</button>`;
@@ -547,8 +590,8 @@ function mainAct(i){
 function itemRow(i,acts=true,showDept=false){
   const exp=EXPIRY.includes(i.kind),fl=isFiled(i),d=diff(effDate(i));
   const sub=[(showDept?DEPTS[i.dept].name+' · ':'')+i.kind+(i.time?' · '+i.time:''),i.muni,i.store,i.place].filter(Boolean).map(esc).join(' · ');
-  const st=fl?`<div class="st warn">${ico('doc')}Вземи разрешителното от общината</div>`:waitNP(i)?`<div class="st mut">${ico('clock')}Чака наказателно постановление</div>`:isFine(i)?`<div class="st warn">${ico('kasa')}${i.kind==='АУАН'?'Глоба':'Сума'} ${eur(fineAmt(i)||0)}</div>`:(i.done&&i.paid)?`<div class="st mut">Платено ${eur(i.paid.amount)} на ${bg(i.paid.date)}</div>`:(i.dept==='pol'&&!i.poa&&!i.done)?`<div class="st bad">${ico('warn')}Няма пълномощно${i.firm?' — '+esc(i.firm):''}</div>`:'';
-  return `<div class="row tap" data-open="i:${i.id}"><span class="bar" style="background:${col(i.dept)}"></span><div class="main"><div class="t">${esc(i.title)}</div><div class="s">${sub}</div>${st}</div><div class="r"><span class="when">${fl?'вземи ':exp?'до ':waitNP(i)?'съставен ':isFine(i)?'плати до ':i.kind==='Предписание'&&!i.done?'срок ':''}${bg(effDate(i))}</span>${i.done?'<span class="pill ok">готово</span>':waitNP(i)?'<span class="pill mut">чака НП</span>':whenPill(d,exp&&!fl)}${acts||i.done?mainAct(i):''}</div></div>`;
+  const st=fl?`<div class="st warn">${ico('doc')}Вземи разрешителното от общината</div>`:auStage(i)==='new'?`<div class="st warn">${ico('warn')}Връчен — споразумение, обжалване или чакам НП</div>`:auStage(i)==='appeal'?`<div class="st mut">${ico('clock')}Обжалван ${bg(i.appealDate)}${i.appealNo?' · вх. № '+esc(i.appealNo):''} — чака решение</div>`:auStage(i)==='sp'?`<div class="st warn">${ico('doc')}Споразумение ${eur(i.spAmount||0)} — входирай го</div>`:isFine(i)?`<div class="st warn">${ico('kasa')}${fineLbl(i)} ${eur(fineAmt(i)||0)}${i.kind==='АУАН'&&!i.np&&i.inNo?' · вх. № '+esc(i.inNo):''}</div>`:(i.done&&i.paid)?`<div class="st mut">Платено ${eur(i.paid.amount)} на ${bg(i.paid.date)}</div>`:(i.dept==='pol'&&!i.poa&&!i.done)?`<div class="st bad">${ico('warn')}Няма пълномощно${i.firm?' — '+esc(i.firm):''}</div>`:'';
+  return `<div class="row tap" data-open="i:${i.id}"><span class="bar" style="background:${col(i.dept)}"></span><div class="main"><div class="t">${esc(i.title)}</div><div class="s">${sub}</div>${st}</div><div class="r"><span class="when">${fl?'вземи ':exp?'до ':waitNP(i)?(auStage(i)==='appeal'?'обжалван ':'съставен '):auStage(i)==='sp'?'входирай до ':isFine(i)?'плати до ':i.kind==='Предписание'&&!i.done?'срок ':''}${bg(effDate(i))}</span>${i.done?'<span class="pill ok">готово</span>':auStage(i)==='new'?'<span class="pill warn">нов акт</span>':auStage(i)==='appeal'?'<span class="pill mut">обжалван</span>':whenPill(d,exp&&!fl)}${acts||i.done?mainAct(i):''}</div></div>`;
 }
 function rentRow(r){const due=rentDue(r),pd=S.rentPaid[r.id+'|'+MONTH];
   return `<div class="row"><span class="bar" style="background:${col('rent')}"></span><div class="main"><div class="t">Наем: ${esc(r.obj)}</div><div class="s">${esc(r.who||'')} · до ${r.day}-о число</div></div><div class="r"><span class="amt">${eur(r.amount)}</span>${due?whenPill(diff(due))+`<button class="btn sm" data-act="rentpay" data-id="${r.id}">Платен</button>`:`<span class="pill ok">платен ${bg(pd)}</span><button class="btn ghost sm" data-act="rentundo" data-id="${r.id}">Отмени</button>`}</div></div>`}
@@ -583,7 +626,7 @@ function vDept(k){
   let h='';
   if(k==='pol')h+='<p class="note">При разпит искат пълномощно за конкретната фирма — отбелязвай дали е готово.</p>';
   if(k==='obsh')h+='<p class="note">Удължено работно време, тротоарно право и табели напомнят автоматично 30 дни преди изтичане, освен ако не избереш друго. Когато подадеш заявлението — „Подадох заявление“ (записваш и таксата от касата и кога да вземеш разрешителното). Като го вземеш — „Взех разрешителното“ и срокът се мести с 1 година. „Готово“ затваря записа, ако обектът вече не ти трябва.</p>';
-  if(['kzp','nap','babh','obsh'].includes(k))h+='<p class="note">АУАН: след акта чакаш наказателно постановление. С „Получих НП“ записваш глобата и срока за плащане, а с „Платено“ я затваряш (от каса или от лични пари). Споразумението има сума и срок за плащане от самото начало.</p>';
+  if(['kzp','nap','babh','obsh'].includes(k))h+='<p class="note">АУАН: след връчването натисни „Какво правя?“ — споразумение (подписване → входиране с вх. № → плащане), обжалване (вх. № → НП или отменен) или НП (глоба и срок). „Платено“ го приключва — от каса или от лични пари.</p>';
   if(k==='babh'||k==='kzp')h+='<p class="note">Предписанията напомнят автоматично 1 седмица преди срока, проверките — 3 дни преди. Можеш да избереш друго напомняне за всеки запис.</p>';
   h+=`<h2>Активни <small>${open.length}</small></h2><div class="list">${open.length?open.map(i=>itemRow(i)).join(''):'<div class="empty">Няма активни записи. Добави с бутона долу.</div>'}</div>`;
   if(done.length)h+=`<details style="margin-top:14px"><summary>Приключени (${done.length})</summary><div class="list" style="margin-top:8px">${done.map(i=>itemRow(i,false)).join('')}</div></details>`;
@@ -644,6 +687,7 @@ const REPS={
  serv:{n:'Сервизи',d:'сметки, платено, остатък',c:'serv'},
  ice:{n:'Ледени близалки',d:'задължения към доставчика',c:'ice'},
  kasa:{n:'Касата ми дължи',d:'платено от мен и върнато',c:'kasa'},
+ inst:{n:'Институции',d:'всичко по звено — за PDF',c:'obsh'},
  fees:{n:'Такси от касата',d:'УРВ, тротоарно право, табели',c:'obsh'},
  fines:{n:'Глоби и споразумения',d:'АУАН, НП, платени',c:'kzp'},
  wash:{n:'Автомивка',d:'вложено по съдружници',c:'wash'},
@@ -669,7 +713,7 @@ function vRep(){
   h+=`<div class="rfil">${repP==='c'?`<div class="field"><label for="rf1">От</label><input type="date" id="rf1" value="${repFrom}"></div><div class="field"><label for="rf2">До</label><input type="date" id="rf2" value="${repTo}"></div>`:''}${res.filt?`<div class="field"><label for="rff">${res.filt.l}</label><select id="rff"><option value="">Всички</option>${res.filt.o.map(o=>`<option ${o===repF?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`:''}</div>`;
   h+=`<div class="rtot">${res.tot.map(([l,v,c])=>`<div><b style="${c?'color:var(--'+c+')':''}">${v}</b><span>${l}</span></div>`).join('')}</div>`;
   h+=res.html||'<div class="list"><div class="empty">Няма записи за този период.</div></div>';
-  h+=`<div class="actions" style="margin-top:12px"><button class="btn ghost" data-csv>Excel</button><button class="btn ghost" data-pdf>PDF / Печат</button><button class="btn" data-copy>Копирай справката</button></div><pre id="rtxt" hidden>${esc(res.txt)}</pre>`;
+  h+=`<div class="actions" style="margin-top:12px"><button class="btn ghost" data-csv>Excel</button><button class="btn ghost" data-pdf>PDF</button><button class="btn" data-copy>Копирай справката</button></div><pre id="rtxt" hidden>${esc(res.txt)}</pre>`;
   $('#view').innerHTML=h;
   $('#view').dataset.title=REPS[repT].n+' · '+bg(R[0])+' – '+bg(R[1]);
 }
@@ -706,10 +750,26 @@ function buildRep(t,R){
       html:Object.entries(groups).map(([k,a])=>card(k,`<span class="amt">${eur(a.reduce((s,f)=>s+f.amount,0))}</span>`,a.map(L))).join(''),
       txt:head+Object.entries(groups).map(([k,a])=>k+'\n'+a.map(f=>'  '+L(f).join('  ')).join('\n')+`\n  Общо: ${eur(a.reduce((s,f)=>s+f.amount,0))}`).join('\n\n')+`\n\nОБЩО ВЗЕТО ОТ КАСАТА: ${eur(T)}`};
   }
+  if(t==='inst'){
+    const names=Object.values(DEPTS).map(d=>d.name);
+    const dates=i=>[i.date,effDate(i),i.np,i.inDate,i.spDate,i.appealDate,i.filed,i.got,i.paid?.date,...(i.fees||[]).map(f=>f.date)];
+    const fs=S.items.filter(i=>dates(i).some(d=>inR(d,R))&&(!repF||DEPTS[i.dept].name===repF)).sort((a,b)=>a.date<b.date?-1:1);
+    const stat=i=>i.paid?'платено '+eur(i.paid.amount)+' на '+bg(i.paid.date):i.result?'АУАН '+i.result:i.done?'приключено':isFiled(i)?'заявлението е подадено '+bg(i.filed)+', за вземане '+bg(i.pickup)
+      :auStage(i)==='new'?'връчен, без решение':auStage(i)==='appeal'?'обжалван '+bg(i.appealDate)+(i.appealNo?' (вх. № '+i.appealNo+')':''):auStage(i)==='sp'?'споразумение '+eur(i.spAmount||0)+', за входиране до '+bg(i.fileBy)
+      :isFine(i)?fineLbl(i).toLowerCase()+' '+eur(fineAmt(i)||0)+(i.inNo?' (вх. № '+i.inNo+')':'')+', плати до '+bg(effDate(i)):EXPIRY.includes(i.kind)?'валидно до '+bg(i.date):i.kind==='Предписание'?'срок '+bg(i.date):'предстои '+bg(i.date)+(i.time?' '+i.time:'');
+    const det=i=>[i.muni,i.store,i.place,i.firm&&'фирма: '+i.firm,i.dept==='pol'?(i.poa?'пълномощно: да':'пълномощно: няма'):''].filter(Boolean).join(' · ');
+    const money=i=>i.paid?i.paid.amount:(i.fees||[]).filter(f=>inR(f.date,R)).reduce((x,f)=>x+f.amount,0);
+    const L=i=>[`${bg(i.date)} · <b>${esc(i.kind)}</b> · ${esc(i.title)}<br><span style="font-size:12px">${esc(det(i))}${det(i)?' — ':''}${esc(stat(i))}</span>`,money(i)?eur(money(i)):''];
+    const by={};fs.forEach(i=>(by[i.dept]??=[]).push(i));
+    const open=fs.filter(i=>!i.done).length,paidT=fs.reduce((x,i)=>x+money(i),0);
+    return{filt:{l:'Институция',o:names},tot:[['записа',String(fs.length)],['активни',String(open),open?'warn':''],['платено / такси',eur(paidT)]],
+      html:Object.keys(DEPTS).filter(k=>by[k]).map(k=>card(DEPTS[k].name,`<span class="amt">${by[k].length}</span>`,by[k].map(L))).join(''),
+      txt:head+Object.keys(DEPTS).filter(k=>by[k]).map(k=>DEPTS[k].name.toUpperCase()+'\n'+by[k].map(i=>`  ${bg(i.date)} ${i.kind}: ${i.title}${det(i)?' — '+det(i):''} — ${stat(i)}`).join('\n')).join('\n\n')};
+  }
   if(t==='fines'){
     const all=S.items.filter(i=>i.kind==='АУАН'||i.kind==='Споразумение'),firms=[...new Set(all.map(i=>i.firm).filter(Boolean))];
     const fs=all.filter(i=>(inR(i.date,R)||inR(i.np,R)||inR(i.paid?.date,R))&&(!repF||i.firm===repF)).sort((a,b)=>a.date<b.date?-1:1);
-    const st=i=>i.paid?'платено '+eur(i.paid.amount)+' на '+bg(i.paid.date):waitNP(i)?'чака НП':i.done?'приключено':'дължи '+eur(fineAmt(i)||0)+' до '+bg(effDate(i));
+    const st=i=>i.paid?'платено '+eur(i.paid.amount)+' на '+bg(i.paid.date):i.result?'АУАН '+i.result:auStage(i)==='new'?'връчен':auStage(i)==='appeal'?'обжалван'+(i.appealNo?' (вх. № '+i.appealNo+')':''):auStage(i)==='sp'?'споразумение — за входиране':i.done?'приключено':'дължи '+eur(fineAmt(i)||0)+' до '+bg(effDate(i));
     const paidT=fs.filter(i=>i.paid).reduce((s,i)=>s+i.paid.amount,0),dueT=fs.filter(isFine).reduce((s,i)=>s+(fineAmt(i)||0),0);
     const L=i=>[`${bg(i.date)} · ${DEPTS[i.dept].name} · ${i.kind} · ${esc(i.title)}<br><span style="font-size:12px">${esc([i.place,i.firm].filter(Boolean).join(' · '))} — ${st(i)}</span>`,i.paid?eur(i.paid.amount):fineAmt(i)?eur(fineAmt(i)):'—'];
     return{filt:{l:'Фирма',o:firms},tot:[['записа',String(fs.length)],['платено',eur(paidT)],['за плащане',eur(dueT),dueT>0?'bad':'']],
@@ -812,10 +872,32 @@ function npForm(it){
   sheet('Наказателно постановление',[{k:'np',l:'Дата на получаване',type:'date',v:it.np||iso(TODAY),req:true},{k:'fine',l:'Глоба (€)',type:'number',v:it.fine,req:true},{k:'payDue',l:'Срок за плащане',type:'date',v:it.payDue||addDays(14),req:true}],
     v=>Object.assign(it,v));
 }
+function auChoose(it){
+  const c=col(it.dept);
+  choose('АУАН — какво правиш?',[['Подписах споразумение','сума, после входиране',c,()=>spForm(it)],['Обжалвам','дата и входящ номер',c,()=>appealForm(it)],['Получих НП','глоба и срок за плащане',c,()=>npForm(it)]]);
+}
+function spForm(it){
+  sheet('Споразумение по АУАН',[{k:'spDate',l:'Дата на подписване',type:'date',v:it.spDate||iso(TODAY),req:true},{k:'spAmount',l:'Сума по споразумението (€)',type:'number',v:it.spAmount,req:true},
+    {k:'fileBy',l:'Срок за входиране',type:'date',v:it.fileBy||addDays(3),req:true}],
+    v=>{Object.assign(it,v);if(it.stage!=='spf')it.stage='sp'});
+}
+function spInForm(it){
+  sheet('Входирано споразумение',[{k:'inNo',l:'Входящ номер',v:it.inNo,req:true},{k:'inDate',l:'Дата на входиране',type:'date',v:it.inDate||iso(TODAY),req:true},
+    {k:'spAmount',l:'Сума за плащане (€)',type:'number',v:it.spAmount,req:true},{k:'payDue',l:'Срок за плащане',type:'date',v:it.payDue||addDays(7),req:true}],
+    v=>{Object.assign(it,v);it.stage='spf'});
+}
+function appealForm(it){
+  sheet('Обжалване на АУАН',[{k:'appealDate',l:'Дата на подаване',type:'date',v:it.appealDate||iso(TODAY),req:true},{k:'appealNo',l:'Входящ номер (ако имаш)',v:it.appealNo}],
+    v=>{Object.assign(it,v);it.stage='appeal'});
+}
+function appealResult(it){
+  const c=col(it.dept);
+  choose('Решение по жалбата',[['Получих НП','глоба и срок за плащане',c,()=>npForm(it)],['АУАН е отменен','записът се приключва','var(--ok)',()=>{it.done=true;it.result='отменен';commit('Приключено — АУАН е отменен')}]]);
+}
 function finePayForm(it){
   sheet('Платено — '+it.kind,[{k:'amount',l:'Платена сума (€)',type:'number',v:fineAmt(it),req:true},{k:'date',l:'Дата',type:'date',v:iso(TODAY),req:true},{k:'src',l:'Платено от',type:'select',o:['Каса','Лични пари (касата ще ми ги върне)']}],
     v=>{const own=v.src.startsWith('Лични');it.paid={date:v.date,amount:v.amount,src:own?'own':'kasa'};it.done=true;
-      if(own)S.adv.push({id:uid(),date:v.date,amount:v.amount,reason:(it.kind==='АУАН'?'Глоба ':'Споразумение ')+DEPTS[it.dept].name+' — '+(it.place||it.title),back:false})});
+      if(own)S.adv.push({id:uid(),date:v.date,amount:v.amount,reason:fineLbl(it)+' '+DEPTS[it.dept].name+' — '+(it.place||it.title),back:false})});
 }
 function ledgerEdit(l){
   const own=l.src==='own',f=[{k:'party',l:l.cat==='Сервиз'?'Сервиз':'Доставчик',v:l.party,req:true,list:[...new Set(S.ledger.map(x=>x.party))]},
@@ -927,9 +1009,15 @@ function itemDetail(i){
   const fees=(i.fees||[]).slice().sort((a,b)=>a.date<b.date?1:-1);
   const extra=fees.length?`<div class="sec" style="margin-top:4px">Такси от каса · ${eur(fees.reduce((s,f)=>s+f.amount,0))}</div><div class="mini">${fees.map(f=>`<div><span>${bg(f.date)} · ${esc(f.note||'')}</span><span class="amt">${eur(f.amount)}</span></div>`).join('')}</div>`:'';
   const B=(a,l,g)=>`<button class="btn ${g?'ghost':''}" data-act="${a}" data-id="${i.id}">${l}</button>`;
-  const acts=i.done?B('undo','Върни в активни'):waitNP(i)?B('np','Получих наказателно постановление')+B('done','Готово (отменен / обжалван)',1)+B('edit','Редактирай',1):isFine(i)?B('finepay','Платено')+(i.kind==='АУАН'?B('np','Промени НП',1):'')+B('edit','Редактирай',1):(fl?B('pickup','Взех разрешителното'):exp?B('file','Подадох заявление'):'')+B('done',i.kind==='Предписание'?'Изпълнено':'Готово',exp)+(exp?B('fee','+ Такса от каса',1):'')+B('edit','Редактирай',1);
+  const au=auStage(i);
+  const acts=i.done?B('undo','Върни в активни'):au==='new'?B('spsign','Подписах споразумение')+B('appeal','Обжалвам',1)+B('np','Получих НП',1)+B('edit','Редактирай',1)
+   :au==='sp'?B('spin','Входирах — въведи вх. №')+B('spsign','Промени споразумението',1)+B('edit','Редактирай',1)
+   :au==='appeal'?B('np','Получих НП')+B('aucancel','АУАН е отменен',1)+B('appeal','Промени жалбата',1)+B('edit','Редактирай',1)
+   :isFine(i)?B('finepay','Платено')+(i.kind==='АУАН'?(i.np?B('np','Промени НП',1):B('spin','Промени входирането',1)):'')+B('edit','Редактирай',1):(fl?B('pickup','Взех разрешителното'):exp?B('file','Подадох заявление'):'')+B('done',i.kind==='Предписание'?'Изпълнено':'Готово',exp)+(exp?B('fee','+ Такса от каса',1):'')+B('edit','Редактирай',1);
   detail(esc(i.title),[['Звено',DEPTS[i.dept].name],['Вид',esc(i.kind)],[i.dept==='pol'?'Магазин':'Обект',esc(i.dept==='pol'?i.store:i.place)],['РУ',i.dept==='pol'?esc(i.place):''],['Община',esc(i.muni)],[exp?'Валидно до':i.kind==='Предписание'?'Срок за изпълнение':i.kind==='АУАН'?'Съставен':i.kind==='Споразумение'?'Плати до':'Дата',bg(i.date)+(i.time?' · '+esc(i.time):'')],
-    ['НП',i.np?'получено '+bg(i.np):''],['Глоба',i.kind==='АУАН'&&i.np?eur(i.fine||0):''],['Плати до',i.kind==='АУАН'&&i.np?bg(i.payDue):''],['Сума',i.kind==='Споразумение'?eur(i.amount||0):''],
+    ['Споразумение',i.spAmount&&i.stage?eur(i.spAmount)+' · подписано '+bg(i.spDate):''],['Входиране',i.inNo?'вх. № '+esc(i.inNo)+' от '+bg(i.inDate):(au==='sp'?'до '+bg(i.fileBy):'')],
+    ['Обжалване',i.appealDate?bg(i.appealDate)+(i.appealNo?' · вх. № '+esc(i.appealNo):''):''],['Резултат',esc(i.result)],
+    ['НП',i.np?'получено '+bg(i.np):''],['Глоба',i.kind==='АУАН'&&i.np?eur(i.fine||0):''],['Плати до',i.kind==='АУАН'&&(i.np||i.stage==='spf')?bg(i.payDue):''],['Сума',i.kind==='Споразумение'?eur(i.amount||0):''],
     ['Платено',i.paid?eur(i.paid.amount)+' на '+bg(i.paid.date)+(i.paid.src==='own'?' (лични)':' (каса)'):''],
     ['Заявление',fl?'подадено '+bg(i.filed):''],['Вземи',fl?bg(i.pickup):''],['Напомни',i.done||fl||waitNP(i)?'':(i.remind?RMDI[i.remind]:autoLbl(i))],
     ['Фирма',esc(i.firm)],['Пълномощно',i.dept==='pol'?(i.poa?'готово':'<span style="color:var(--bad)">няма</span>'):''],['Бележка',esc(i.note)]],extra,acts);
@@ -943,7 +1031,7 @@ function meetDetail(m){
 function brief(){
   const up=upcoming();
   let t=`Добро утро! ${TODAY.toLocaleDateString('bg-BG',{weekday:'long',day:'numeric',month:'long'})}\n\n`;
-  const line=u=>u.type==='meet'?`• ${u.m.time?u.m.time+' ':''}${u.m.title}${u.m.place?' — '+u.m.place:''} (${bg(u.date)})`:u.type==='item'?isFiled(u.it)?`• Вземи разрешително (${u.it.kind}) — ${u.it.place||u.it.title} (${bg(u.date)})`:isFine(u.it)?`• ${DEPTS[u.it.dept].name}: плати ${u.it.kind==='АУАН'?'глоба':'споразумение'} ${eur(fineAmt(u.it)||0)} — ${u.it.place||u.it.title} (до ${bg(u.date)})`:`• ${DEPTS[u.it.dept].name}: ${u.it.title}${u.it.place?' — '+u.it.place:''} (${bg(u.date)})${u.it.dept==='pol'&&!u.it.poa?' ⚠ пълномощно!':''}`:`• Наем: ${u.r.obj} — ${eur(u.r.amount)} (до ${bg(u.date)})`;
+  const line=u=>u.type==='meet'?`• ${u.m.time?u.m.time+' ':''}${u.m.title}${u.m.place?' — '+u.m.place:''} (${bg(u.date)})`:u.type==='item'?isFiled(u.it)?`• Вземи разрешително (${u.it.kind}) — ${u.it.place||u.it.title} (${bg(u.date)})`:auStage(u.it)==='sp'?`• ${DEPTS[u.it.dept].name}: входирай споразумението — ${u.it.place||u.it.title} (до ${bg(u.date)})`:isFine(u.it)?`• ${DEPTS[u.it.dept].name}: плати ${fineLbl(u.it).toLowerCase()} ${eur(fineAmt(u.it)||0)} — ${u.it.place||u.it.title} (до ${bg(u.date)})`:`• ${DEPTS[u.it.dept].name}: ${u.it.title}${u.it.place?' — '+u.it.place:''} (${bg(u.date)})${u.it.dept==='pol'&&!u.it.poa?' ⚠ пълномощно!':''}`:`• Наем: ${u.r.obj} — ${eur(u.r.amount)} (до ${bg(u.date)})`;
   [['ПРОСРОЧЕНО',u=>u.d<0],['ДНЕС И УТРЕ',u=>u.d>=0&&u.d<=1],['ПРЕДСТОИ',u=>u.d>1]].forEach(([n,f])=>{const a=up.filter(f);if(a.length)t+=n+'\n'+a.map(line).join('\n')+'\n\n'});
   const pt=S.plan.filter(p=>!p.done&&p.date<=iso(TODAY));
   if(pt.length)t+='ПЛАН ЗА ДНЕС\n'+pt.map(p=>`☐ ${p.text}${p.date<iso(TODAY)?' (от '+bg(p.date).slice(0,5)+')':''}`).join('\n')+'\n\n';
@@ -966,6 +1054,7 @@ document.querySelector('nav.bnav').addEventListener('click',e=>{const b=e.target
   if(n==='cal'){calM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);calSel=iso(TODAY)}
   go(n)});
 $('#hdr').addEventListener('click',e=>{
+  if(e.target.closest('#setBtn'))return settingsSheet();
   if(e.target.closest('#repBtn')){repT=null;return go('rep')}
   if(e.target.closest('#backBtn')){if(route==='rep'&&repT){repT=null;return go('rep')}go('home')}
   else if(false){S={demo:false,plan:[],meets:[],items:[],ledger:[],adv:[],wash:{partners:[{name:'Аз',share:50},{name:'Съдружник',share:50}],exp:[]},rents:[],rentPaid:{}};commit('Примерите са изчистени')}
@@ -975,7 +1064,7 @@ $('#view').addEventListener('click',e=>{
   if(e.target.closest('#clearDemo')){S={demo:false,plan:[],meets:[],items:[],ledger:[],adv:[],wash:{partners:[{name:'Аз',share:50},{name:'Съдружник',share:50}],exp:[]},rents:[],rentPaid:{}};return commit('Примерите са изчистени')}
   const rp=e.target.closest('[data-rep]');if(rp){repT=rp.dataset.rep;repF='';return render()}
   const pr=e.target.closest('[data-per]');if(pr){repP=pr.dataset.per;return render()}
-  if(e.target.closest('[data-pdf]')){window.print();return}
+  if(e.target.closest('[data-pdf]')){makePdf();return}
   if(e.target.closest('[data-csv]')){exportCsv();return}
   if(e.target.closest('[data-copy]')){const el=$('#rtxt'),txt=el.textContent;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Копирано'),()=>{el.hidden=false;const r=document.createRange();r.selectNodeContents(el);const sl=getSelection();sl.removeAllRanges();sl.addRange(r)});return}
   const pdb=e.target.closest('[data-pday]');if(pdb){planDay=pdb.dataset.pday;return render()}
@@ -993,6 +1082,12 @@ function doAct(b){
   else if(a==='file')fileForm(it);
   else if(a==='pickup')pickupForm(it);
   else if(a==='np')npForm(it);
+  else if(a==='au')auChoose(it);
+  else if(a==='spsign')spForm(it);
+  else if(a==='spin')spInForm(it);
+  else if(a==='appeal')appealForm(it);
+  else if(a==='apres')appealResult(it);
+  else if(a==='aucancel'){it.done=true;it.result='отменен';commit('Приключено — АУАН е отменен')}
   else if(a==='finepay')finePayForm(it);
   else if(a==='fee')feeForm(it);
   else if(a==='feedel'){it.fees=it.fees.filter(f=>f.id!==b.dataset.fee);commit('Таксата е изтрита')}

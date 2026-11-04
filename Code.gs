@@ -4,9 +4,8 @@
    „Моите задачи“ (известия на телефона) и праща сутрешно резюме.
    ===================================================================== */
 
-// ▼▼▼ СМЕНИ ПИН КОДА (с него влизаш в приложението) ▼▼▼
-const PIN = '1234';
-// ▲▲▲
+// ПИН кодът НЕ се пише тук. Пази се в Google (Свойства на скрипта)
+// и се сменя от приложението. При първо влизане ПИН-ът, който въведеш, става твоят.
 
 const CAL_NAME = 'Моите задачи';
 const APP_URL  = 'https://mkarautoltd-boop.github.io/moite-zadachi/';
@@ -24,10 +23,20 @@ function doGet() { return out({ ok: true, app: 'Моите задачи' }); }
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, err: 'bad request' }); }
-  if (String(req.pin) !== String(PIN)) return out({ ok: false, err: 'pin' });
+  const props = PropertiesService.getScriptProperties();
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
+    let pin = props.getProperty('PIN') || '';
+    if (!pin) {                                            // първо влизане — запазваме ПИН-а
+      if (!req.pin || String(req.pin).length < 4) return out({ ok: false, err: 'pin' });
+      pin = String(req.pin); props.setProperty('PIN', pin);
+    }
+    if (String(req.pin) !== pin) return out({ ok: false, err: 'pin' });
+    if (req.newPin) {
+      if (String(req.newPin).length < 4) return out({ ok: false, err: 'ПИН-ът трябва да е поне 4 цифри' });
+      props.setProperty('PIN', String(req.newPin));
+    }
     if (req.ops && req.ops.length) applyOps(req.ops);
     return out({ ok: true, data: readAll(), t: Date.now() });
   } catch (err) {
@@ -76,13 +85,15 @@ function applyOps(ops) {
 }
 
 /* ---------- логика (същата като в приложението) ---------- */
-const DEPTS = { obsh: 'Община', babh: 'Агенция храни', kzp: 'КЗП', pol: 'Полиция', sad: 'Съд', nap: 'НАП' };
+const DEPTS = { obsh: 'Община', babh: 'Агенция храни', kzp: 'КЗП', pol: 'Полиция', sad: 'Съд', nap: 'НАП', mit: 'Митници' };
 const EXPIRY = ['Удължено работно време', 'Тротоарно право', 'Табела'];
 const isFiled = i => i.stage === 'filed' && !i.done;
-const waitNP  = i => i.kind === 'АУАН' && !i.np && !i.done;
-const isFine  = i => !i.done && ((i.kind === 'АУАН' && i.np) || i.kind === 'Споразумение');
-const fineAmt = i => i.kind === 'АУАН' ? i.fine : i.amount;
-const effDate = i => isFiled(i) ? (i.pickup || i.date) : (i.kind === 'АУАН' && i.np ? i.payDue : i.date);
+const auStage = i => i.kind === 'АУАН' && !i.done && !i.np ? (i.stage || 'new') : '';
+const waitNP  = i => ['new', 'appeal'].indexOf(auStage(i)) >= 0;
+const isFine  = i => !i.done && ((i.kind === 'АУАН' && (i.np || i.stage === 'spf')) || i.kind === 'Споразумение');
+const fineAmt = i => i.kind === 'АУАН' ? (i.np ? i.fine : i.spAmount) : i.amount;
+const fineLbl = i => i.kind === 'АУАН' && i.np ? 'глоба' : 'споразумение';
+const effDate = i => isFiled(i) ? (i.pickup || i.date) : i.kind === 'АУАН' ? ((i.np || i.stage === 'spf') ? i.payDue : i.stage === 'sp' ? i.fileBy : i.date) : i.date;
 const defDays = i => EXPIRY.indexOf(i.kind) >= 0 ? 30 : (['Предписание', 'АУАН', 'Споразумение'].indexOf(i.kind) >= 0 ? 7 : 3);
 const eur = n => (Math.round((+n || 0) * 100) / 100).toFixed(2).replace('.', ',') + ' €';
 const bg  = s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(2, 4) : '';
@@ -119,10 +130,11 @@ function itemSpec(i) {
   const dep = DEPTS[i.dept] || '';
   let title, time = '09:00', rem;
   if (isFiled(i)) { title = 'Община: Вземи разрешителното (' + i.kind + ')'; rem = [1440, 60]; }
-  else if (isFine(i)) { title = dep + ': Плати ' + (i.kind === 'АУАН' ? 'глоба' : 'споразумение') + ' ' + eur(fineAmt(i)) + ' — ' + (i.place || i.title); rem = [i.remind || 7 * 1440, 60]; }
+  else if (auStage(i) === 'sp') { title = dep + ': Входирай споразумението ' + eur(i.spAmount) + ' — ' + (i.place || i.title); rem = [1440, 60]; }
+  else if (isFine(i)) { title = dep + ': Плати ' + fineLbl(i) + ' ' + eur(fineAmt(i)) + ' — ' + (i.place || i.title); rem = [i.remind || 7 * 1440, 60]; }
   else if (EXPIRY.indexOf(i.kind) >= 0) { title = dep + ': Изтича ' + i.kind + ' — ' + (i.place || i.title); rem = [i.remind || 30 * 1440, 1440]; }
   else { title = dep + ': ' + i.kind + ' — ' + i.title; time = i.time || '09:00'; rem = [i.remind || defDays(i) * 1440, 60]; }
-  const lines = [i.kind, i.title, i.store && 'Магазин: ' + i.store, i.place && (i.dept === 'pol' ? 'Районно: ' : 'Обект: ') + i.place, i.muni,
+  const lines = [i.kind, i.title, i.inNo && 'Вх. № ' + i.inNo, i.appealNo && 'Жалба вх. № ' + i.appealNo, i.store && 'Магазин: ' + i.store, i.place && (i.dept === 'pol' ? 'Районно: ' : 'Обект: ') + i.place, i.muni,
     i.firm && 'Фирма: ' + i.firm, i.dept === 'pol' ? (i.poa ? 'Пълномощно: готово' : '⚠ НЯМА ПЪЛНОМОЩНО') : '', i.note && 'Бележка: ' + i.note, '', APP_URL];
   return { title: title + (i.dept === 'pol' && !i.poa ? ' ⚠ пълномощно' : ''), start: dt(d, time), min: 30, rem: rem, desc: lines.filter(x => x !== undefined && x !== null && x !== false).join('\n') };
 }
@@ -201,7 +213,8 @@ function briefText() {
 }
 function line(i, e) {
   if (isFiled(i)) return '• Вземи разрешително (' + i.kind + ') — ' + (i.place || i.title) + ' (' + bg(e) + ')';
-  if (isFine(i)) return '• ' + DEPTS[i.dept] + ': плати ' + (i.kind === 'АУАН' ? 'глоба' : 'споразумение') + ' ' + eur(fineAmt(i)) + ' — ' + (i.place || i.title) + ' (до ' + bg(e) + ')';
+  if (auStage(i) === 'sp') return '• ' + DEPTS[i.dept] + ': входирай споразумението — ' + (i.place || i.title) + ' (до ' + bg(e) + ')';
+  if (isFine(i)) return '• ' + DEPTS[i.dept] + ': плати ' + fineLbl(i) + ' ' + eur(fineAmt(i)) + ' — ' + (i.place || i.title) + ' (до ' + bg(e) + ')';
   return '• ' + DEPTS[i.dept] + ': ' + i.title + (i.place ? ' — ' + i.place : '') + (i.time ? ' ' + i.time : '') + ' (' + bg(e) + ')' + (i.dept === 'pol' && !i.poa ? ' ⚠ пълномощно!' : '');
 }
 
