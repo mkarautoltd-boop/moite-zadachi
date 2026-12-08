@@ -440,6 +440,13 @@ function fromCols(d){const c=k=>(d[k]||[]).map(x=>{const o={...x};delete o.u;del
     rentPaid:Object.fromEntries(c('rentPaid').map(x=>[x.id,x.date])),
     wash:{partners:p?p.v:[{name:'Аз',share:50},{name:'Съдружник',share:50}],exp:c('wexp'),settle:c('settle')}}}
 function snap(s){const o={},cs=toCols(s);COLS.forEach(k=>{o[k]={};cs[k].forEach(x=>o[k][x.id]=JSON.stringify(x))});return o}
+/* запазва същите обекти (отворените форми не губят записа при синхронизация) */
+function keepRefs(o,n){
+  const arr=(a,b)=>{const m=new Map((a||[]).map(x=>[x.id,x]));return (b||[]).map(x=>{const y=m.get(x.id);if(!y)return x;Object.keys(y).forEach(k=>{if(!(k in x))delete y[k]});return Object.assign(y,x)})};
+  ['firms','items','ledger','adv','meets','plan','rents'].forEach(k=>n[k]=arr(o[k],n[k]));
+  if(o.wash){n.wash.exp=arr(o.wash.exp,n.wash.exp);n.wash.settle=arr(o.wash.settle,n.wash.settle)}
+  return n;
+}
 function persistSync(){try{localStorage.setItem('mz_out',JSON.stringify(OUT));localStorage.setItem('mz_base',JSON.stringify(BASE))}catch(e){}}
 function queueChanges(){
   const now=Date.now(),cur=snap(S);
@@ -462,7 +469,7 @@ async function flush(){
     else{
       online=true;OUT=OUT.slice(ops.length);
       if(NEWPIN){PIN=NEWPIN;NEWPIN='';try{localStorage.setItem('mz_pin',PIN)}catch(x){};toast('ПИН-ът е сменен')}
-      if(!OUT.length){S=fromCols(j.data);BASE=snap(S);save();if(!typing())render()}
+      if(!OUT.length){S=keepRefs(S,fromCols(j.data));BASE=snap(S);save();if(!typing())render()}
       persistSync();
     }
   }catch(e){online=false}
@@ -520,7 +527,7 @@ function boot(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
     const n=new Date();n.setHours(0,0,0,0);if(n.getTime()!==TODAY.getTime())return location.reload();flush()});
   window.addEventListener('online',flush);
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 
 /* ---------- навигация ---------- */
