@@ -26,7 +26,7 @@
   --hdr:#000000; --hdr-ink:#ffffff; --hdr-muted:#a3a3ad; --hdr-card:rgba(255,255,255,.09);
   /* цветове на бутоните — едни и същи в двете теми, бял текст */
   --t-obsh:#1f5fa8; --t-babh:#23835a; --t-kzp:#7d48a8; --t-pol:#6F8FD6; --t-sad:#a3401a;
-  --t-serv:#c46a12; --t-ice:#0f8a9a; --t-kasa:#b8325a; --t-wash:#3a6fd8; --t-rent:#5b6b2a; --t-meet:#d04f2c; --t-nap:#94A3B8; --t-mit:#0EA5A4;
+  --t-serv:#c46a12; --t-ice:#0f8a9a; --t-kasa:#b8325a; --t-wash:#3a6fd8; --t-rent:#5b6b2a; --t-meet:#d04f2c; --t-nap:#94A3B8; --t-mit:#0EA5A4; --t-firms:#C9A227;
   --f-display:"Onest",-apple-system,system-ui,"Segoe UI",sans-serif;
   --f-body:"Onest",-apple-system,system-ui,"Segoe UI",sans-serif;
   --f-num:"Onest",-apple-system,system-ui,"Segoe UI",sans-serif;
@@ -291,6 +291,7 @@ const IC={
  kasa:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
  wash:'<path d="M5 17h14l-1.5-6h-11zM7 17v2M17 17v2M7 11l1-4h8l1 4"/><path d="M8 3v1M12 2v2M16 3v1"/>',
  rent:'<path d="M3 11l9-7 9 7v10H3z"/><path d="M9 21v-6h6v6"/>',
+ firms:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18M11 13v2h2v-2"/>',
  bell:'<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/>',
  doc:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/>',
  warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>',
@@ -309,7 +310,7 @@ const DEPTS={
   nap:{name:'НАП',kinds:['Проверка','Покана / призовка','Документи / справка','АУАН','Друго']},
   mit:{name:'Митници',kinds:['Нов обект','Проверка','АУАН','Споразумение','Предписание','Документи / справка','Друго']}
 };
-const UNITS={...Object.fromEntries(Object.entries(DEPTS).map(([k,v])=>[k,v.name])),serv:'Сервизи',ice:'Ледени близалки',kasa:'Касата ми дължи',wash:'Автомивка',rent:'Наеми'};
+const UNITS={...Object.fromEntries(Object.entries(DEPTS).map(([k,v])=>[k,v.name])),serv:'Сервизи',ice:'Ледени близалки',kasa:'Касата ми дължи',wash:'Автомивка',rent:'Наеми',firms:'Фирми'};
 const col=k=>`var(--t-${k})`;
 const EXPIRY=['Удължено работно време','Тротоарно право','Табела'];
 const defDays=it=>EXPIRY.includes(it.kind)?30:(['Предписание','АУАН','Споразумение'].includes(it.kind)?7:3);
@@ -391,7 +392,7 @@ function sample(){
   s.rentPaid[s.rents[0].id+'|'+MONTH]=addDays(-20);
   return s;
 }
-const EMPTY=()=>({items:[],ledger:[],adv:[],meets:[],plan:[],rents:[],rentPaid:{},wash:{partners:[{name:'Аз',share:50},{name:'Съдружник',share:50}],exp:[],settle:[]}});
+const EMPTY=()=>({firms:[],items:[],ledger:[],adv:[],meets:[],plan:[],rents:[],rentPaid:{},wash:{partners:[{name:'Аз',share:50},{name:'Съдружник',share:50}],exp:[],settle:[]}});
 let S;
 try{S=JSON.parse(localStorage.getItem('mz_state')||'null')}catch(e){S=null}
 if(!S)S=EMPTY();
@@ -432,10 +433,10 @@ let OUT=[];try{OUT=JSON.parse(localStorage.getItem('mz_out')||'[]')}catch(e){}
 let BASE={};try{BASE=JSON.parse(localStorage.getItem('mz_base')||'{}')}catch(e){}
 let online=null,busy=false,again=false,NEWPIN='';
 function toCols(s){return{items:s.items,ledger:s.ledger,adv:s.adv,meets:s.meets,plan:s.plan,rents:s.rents,wexp:s.wash.exp,settle:s.wash.settle,
-  rentPaid:Object.entries(s.rentPaid).map(([id,date])=>({id,date})),cfg:[{id:'partners',v:s.wash.partners}]}}
+  rentPaid:Object.entries(s.rentPaid).map(([id,date])=>({id,date})),cfg:[{id:'partners',v:s.wash.partners},...(s.firms||[]).map(f=>({...f,firm:1}))]}}
 function fromCols(d){const c=k=>(d[k]||[]).map(x=>{const o={...x};delete o.u;delete o.del;return o});
   const p=c('cfg').find(x=>x.id==='partners');
-  return{items:c('items'),ledger:c('ledger'),adv:c('adv'),meets:c('meets'),plan:c('plan'),rents:c('rents'),
+  return{firms:c('cfg').filter(x=>x.firm).map(x=>{const o={...x};delete o.firm;return o}),items:c('items'),ledger:c('ledger'),adv:c('adv'),meets:c('meets'),plan:c('plan'),rents:c('rents'),
     rentPaid:Object.fromEntries(c('rentPaid').map(x=>[x.id,x.date])),
     wash:{partners:p?p.v:[{name:'Аз',share:50},{name:'Съдружник',share:50}],exp:c('wexp'),settle:c('settle')}}}
 function snap(s){const o={},cs=toCols(s);COLS.forEach(k=>{o[k]={};cs[k].forEach(x=>o[k][x.id]=JSON.stringify(x))});return o}
@@ -533,7 +534,7 @@ function render(){
    :`<div class="top"><button class="back" id="backBtn" aria-label="Назад">‹</button><h1 style="flex:1;min-width:0">${({plan:'План',cal:'Календар',meet:'Срещи и напомняния',rep:repT?REPS[repT].n:'Справки'})[route]||UNITS[route]}</h1><span class="date" style="flex:none" id="sync">${syncLbl()}</span></div>`;
   document.querySelectorAll('[data-nav]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.nav===route||(b.dataset.nav==='home'&&!['plan','cal','meet','rep'].includes(route))));
   document.querySelectorAll('[data-nav][aria-current]').forEach(b=>b.setAttribute('aria-current','page'));
-  if(home)vHome();else if(route==='plan')vPlan();else if(route==='cal')vCal();else if(route==='meet')vMeet();else if(route==='rep')vRep();else if(DEPTS[route])vDept(route);else ({serv:()=>vLedger('serv'),ice:()=>vLedger('ice'),kasa:vKasa,wash:vWash,rent:vRent})[route]();
+  if(home)vHome();else if(route==='plan')vPlan();else if(route==='cal')vCal();else if(route==='meet')vMeet();else if(route==='rep')vRep();else if(DEPTS[route])vDept(route);else ({serv:()=>vLedger('serv'),ice:()=>vLedger('ice'),kasa:vKasa,wash:vWash,rent:vRent,firms:vFirms})[route]();
 }
 
 /* ---------- начален екран ---------- */
@@ -542,6 +543,7 @@ function tileInfo(k){
   if(k==='serv'||k==='ice'){const d=dueSum(LCAT[k]);return{sb:d>0?'дължа '+eur0(d):'чисто'}}
   if(k==='kasa'){const d=kasaOwes();return{sb:d>0?eur0(d):'нищо',bd:S.adv.filter(a=>!a.back).length||''}}
   if(k==='wash'){const u=S.wash.exp.filter(e=>e.paidBy==='Неплатено');return{sb:u.length?'неплатени '+eur0(u.reduce((s,e)=>s+e.amount,0)):'изравнено',bd:u.length||'',hot:false}}
+  if(k==='firms'){const n=(S.firms||[]).length;return{sb:n?n+(n===1?' фирма':' фирми'):'добави първата'}}
   if(k==='rent'){const n=S.rents.filter(r=>rentDue(r)).length,soon=S.rents.filter(r=>{const d=rentDue(r);return d&&diff(d)<=5});return{sb:n?`${n} неплатени`:'всички платени',bd:soon.length||'',hot:soon.some(r=>diff(rentDue(r))<=1)}}
 }
 const rowFor=u=>u.type==='item'?itemRow(u.it,true,true):u.type==='meet'?meetRow(u.m):rentRow(u.r);
@@ -575,7 +577,7 @@ function vHome(){
   const up=upcoming(),now=up.filter(u=>u.d<=1),later=up.filter(u=>u.d>1);
   const shown=showAllNow?now:now.slice(0,3);
   let h=(false?'<div class="demo"><span><b>ДЕМО</b> — примерни данни, не са твоите</span><button id="clearDemo">Изчисти примерите</button></div>':'')+`<div class="hgrid"><div class="hcol"><h2 class="first">Днес и утре <small>${now.length?now.length+' неща':''}</small></h2><div class="list">${now.length?shown.map(rowFor).join(''):'<div class="empty">Нищо за днес и утре.</div>'}${now.length>3?`<button class="btn ghost" data-more style="border-radius:0;width:100%">${showAllNow?'Покажи по-малко':'Покажи всички ('+now.length+')'}</button>`:''}</div>`;
-  const groups=group('Институции',Object.keys(DEPTS))+group('Пари',['serv','ice','kasa','wash','rent']);
+  const groups=group('Институции',Object.keys(DEPTS))+group('Пари',['serv','ice','kasa','wash','rent'])+group('Данни',['firms']);
   const pred=`<h2>Предстои <small>следващите дни</small></h2><div class="list">${later.length?later.map(rowFor).join(''):'<div class="empty">Нищо друго в близките дни.</div>'}</div>`;
   h+=`<div class="mob">${groups}</div>${pred}</div><div class="hcol desk">${groups.replace('class="sec"','class="sec first"')}</div></div>`;
   $('#view').innerHTML=h;
@@ -836,7 +838,7 @@ function sheet(title,fields,onSave,extra=''){
 function itemForm(d,it,day,kind){
   const K=it?.kind||kind||DEPTS[d].kinds[0];
   const D=DEPTS[d];
-  const L=k=>[...new Set(S.items.map(i=>i[k]).filter(Boolean))];
+  const L=k=>[...new Set((k==='firm'?(S.firms||[]).map(f=>f.name):[]).concat(S.items.map(i=>i[k])).filter(Boolean))];
   const rem={k:'remind',l:'Напомни',type:'select',o:Object.values(RMDI),v:RMDI[it?.remind||0]};
   let f;
   if(d==='pol'&&K==='Разпит')f=[
@@ -873,6 +875,33 @@ function itemForm(d,it,day,kind){
   const b=sheet((it?'Редакция — ':'')+D.name+' · '+K,f,v=>{v.kind=K;if('remind' in v)v.remind=Number(Object.keys(RMDI).find(k=>RMDI[k]===v.remind))||0;if(it)Object.assign(it,v);else{const n={id:uid(),dept:d,...v};if(CHECKS[d+'|'+K])n.checks=CHECKS[d+'|'+K].map(t=>({id:uid(),t,done:false}));S.items.push(n);if(n.checks)setTimeout(()=>checkSheet(n),50)}},
     it?'<div class="foot" style="justify-content:flex-start"><button type="button" class="btn ghost sm" id="del" style="color:var(--bad)">Изтрий</button></div>':'');
   if(it)b.querySelector('#del').onclick=()=>{S.items=S.items.filter(x=>x!==it);b.remove();commit('Изтрито')};
+}
+const FF=[['name','Име на фирмата'],['eik','ЕИК'],['vat','ДДС номер'],['addr','Седалище и адрес на управление'],['mol','Управител / МОЛ'],['egn','ЕГН на управителя'],['phone','Телефон'],['email','Имейл'],['bank','Банка'],['iban','IBAN'],['objs','Обекти (магазини)'],['note','Бележка']];
+let firmQ='';
+function vFirms(){
+  const q=firmQ.toLowerCase(),list=(S.firms||[]).filter(f=>!q||FF.some(([k])=>String(f[k]||'').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'bg'));
+  let h=`<div class="field" style="margin-bottom:12px"><input id="firmQ" type="search" placeholder="Търси по име, ЕИК, управител, обект…" value="${esc(firmQ)}" autocomplete="off"></div>`;
+  h+=`<div class="list">${list.length?list.map(f=>`<div class="row tap" data-firm="${f.id}"><span class="bar" style="background:${col('firms')}"></span><div class="main"><div class="t">${esc(f.name)}</div><div class="s">${esc(['ЕИК '+(f.eik||'—'),f.mol].filter(Boolean).join(' · '))}</div>${f.objs?`<div class="s">${esc(f.objs)}</div>`:''}</div><div class="r"><span class="pill mut">${f.vat?'ДДС':'без ДДС'}</span></div></div>`).join(''):`<div class="empty">${(S.firms||[]).length?'Няма фирма с това търсене.':'Още няма фирми. Добави първата с „+“ долу.'}</div>`}</div>`;
+  $('#view').innerHTML=h;
+  const qi=$('#firmQ');qi.oninput=()=>{firmQ=qi.value;const p=qi.selectionStart;vFirms();const n=$('#firmQ');n.focus();n.setSelectionRange(p,p)};
+}
+function firmForm(f){
+  const b=sheet(f?'Редакция — '+f.name:'Нова фирма',FF.map(([k,l])=>({k,l,v:f?.[k],req:k==='name',type:k==='email'?'email':k==='phone'?'tel':undefined})),
+    v=>{if(f)Object.assign(f,v);else (S.firms??=[]).push({id:uid(),...v})},
+    f?'<div class="foot" style="justify-content:flex-start"><button type="button" class="btn ghost sm" id="del" style="color:var(--bad)">Изтрий фирмата</button></div>':'');
+  if(f)b.querySelector('#del').onclick=()=>{S.firms=S.firms.filter(x=>x!==f);b.remove();commit('Фирмата е изтрита')};
+}
+function firmText(f){return FF.filter(([k])=>f[k]).map(([k,l])=>l+': '+f[k]).join('\n')}
+function copyTxt(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg||'Копирано'),()=>toast('Не можах да копирам'))}
+function firmDetail(f){
+  const b=document.createElement('div');b.className='sheet-bg';
+  b.innerHTML=`<div class="sheet"><h3>${esc(f.name)}</h3><p class="note" style="margin:-6px 0 10px">Натисни ред, за да го копираш.</p><div class="list">${FF.filter(([k])=>k!=='name'&&f[k]).map(([k,l])=>`<div class="row tap" data-cp="${k}"><span class="bar"></span><div class="main"><div class="s">${l}</div><div class="t" style="white-space:pre-wrap">${esc(f[k])}</div></div><div class="r"><span class="pill mut">копирай</span></div></div>`).join('')||'<div class="empty">Няма въведени данни.</div>'}</div>
+   <div class="foot" style="flex-wrap:wrap"><button class="btn ghost" data-ed>Редактирай</button><button class="btn" data-all>Копирай всичко</button><button class="btn ghost" data-x>Затвори</button></div></div>`;
+  document.body.appendChild(b);
+  b.addEventListener('click',e=>{if(e.target===b||e.target.closest('[data-x]'))return b.remove();
+    const c=e.target.closest('[data-cp]');if(c)return copyTxt(f[c.dataset.cp],FF.find(x=>x[0]===c.dataset.cp)[1]+' — копирано');
+    if(e.target.closest('[data-all]'))return copyTxt(firmText(f),'Всички данни са копирани');
+    if(e.target.closest('[data-ed]')){b.remove();firmForm(f)}});
 }
 function checkSheet(i0){
   const ID=i0.id,G=()=>S.items.find(x=>x.id===ID)||i0;
@@ -1000,6 +1029,7 @@ function addFor(r){
   if(r==='meet')return meetForm();
   if(r==='plan')return planForm();
   if(r==='cal')return choose('Добави за '+bg(calSel),[['Задача за деня','в плана за деня','#B8860B',()=>planForm(null,calSel)],['Среща','или напомняне',col('meet'),()=>meetForm(null,calSel)],...Object.keys(DEPTS).map(k=>[DEPTS[k].name,DEPTS[k].kinds.slice(0,2).join(', '),col(k),()=>pickKind(k,calSel)])]);
+  if(r==='firms')return firmForm();
   if(DEPTS[r])return pickKind(r);
   if(r==='serv'||r==='ice')return choose('Добави — '+UNITS[r],[['Сметка','нова сума на отложено',col(r),()=>ledgerForm(r,'bill')],['Плащане','от каса или лични',col(r),()=>ledgerForm(r,'pay')]]);
   if(r==='kasa')return advForm();
@@ -1093,6 +1123,7 @@ $('#hdr').addEventListener('click',e=>{
 });
 $('#view').addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);
+  const fm=e.target.closest('[data-firm]');if(fm)return firmDetail(S.firms.find(x=>x.id===fm.dataset.firm));
   if(e.target.closest('#clearDemo')){S={demo:false,plan:[],meets:[],items:[],ledger:[],adv:[],wash:{partners:[{name:'Аз',share:50},{name:'Съдружник',share:50}],exp:[]},rents:[],rentPaid:{}};return commit('Примерите са изчистени')}
   const rp=e.target.closest('[data-rep]');if(rp){repT=rp.dataset.rep;repF='';return render()}
   const pr=e.target.closest('[data-per]');if(pr){repP=pr.dataset.per;return render()}
